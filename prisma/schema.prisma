@@ -1,0 +1,348 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuario {
+  ADMIN
+  STUDENT
+  TRAINER
+}
+
+enum EstadoUsuario {
+  ACTIVO
+  INACTIVO
+  BLOQUEADO
+}
+
+enum EstadoAlumno {
+  ACTIVO
+  INACTIVO
+}
+
+enum NivelEntrenamiento {
+  PRINCIPIANTE
+  INTERMEDIO
+  AVANZADO
+}
+
+enum ModoEntrenamiento {
+  CON_ENTRENADOR
+  AUTOGESTIONADO
+}
+
+enum EstadoValidacionEntrenador {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum EstadoOperativoEntrenador {
+  ACTIVO
+  INACTIVO
+  SUSPENDIDO
+}
+
+enum TipoPlan {
+  ALUMNO
+  ENTRENADOR
+  PASE_DIARIO
+}
+
+enum EstadoMembresia {
+  PENDIENTE_PAGO
+  ACTIVA
+  VENCIDA
+  CANCELADA
+}
+
+enum TipoMembresia {
+  ALUMNO
+  ENTRENADOR
+  PASE_DIARIO
+}
+
+enum ConceptoPago {
+  MEMBRESIA_ALUMNO
+  MEMBRESIA_ENTRENADOR
+  PASE_DIARIO
+  AJUSTE_MANUAL
+}
+
+enum MedioPago {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  MERCADO_PAGO
+  OTRO
+}
+
+enum EstadoPago {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+  REEMBOLSADO
+}
+
+enum EstadoAlumnoEntrenador {
+  ACTIVA
+  FINALIZADA
+  CANCELADA
+}
+
+enum TipoAcceso {
+  MEMBRESIA
+  PASE_DIARIO
+}
+
+enum ResultadoCheckin {
+  PERMITIDO
+  DENEGADO
+}
+
+enum OrigenRutina {
+  ENTRENADOR
+  ALUMNO_MANUAL
+  IA
+}
+
+enum EstadoRutina {
+  BORRADOR
+  ACTIVA
+  FINALIZADA
+  CANCELADA
+}
+
+enum DificultadEjercicio {
+  BAJA
+  MEDIA
+  ALTA
+}
+
+model Usuario {
+  id                    String        @id @default(uuid())
+  nombre                String
+  apellido              String
+  email                 String        @unique
+  telefono              String?
+  passwordHash          String        @map("password_hash")
+  refreshTokenHash      String?       @map("refresh_token_hash")
+  rol                   RolUsuario
+  estado                EstadoUsuario @default(ACTIVO)
+  fechaAlta             DateTime      @default(now()) @map("fecha_alta")
+  fechaActualizacion    DateTime      @updatedAt @map("fecha_actualizacion")
+
+  alumno                Alumno?
+  entrenador            Entrenador?
+  administrador         Administrador?
+  membresias            Membresia[]
+  pagos                 Pago[]
+  checkins              Checkin[]
+  entrenadoresAprobados Entrenador[]   @relation("EntrenadorAprobador")
+
+  @@map("usuarios")
+}
+
+model Alumno {
+  usuarioId           String              @id @map("usuario_id")
+  documento           String              @unique
+  fechaNacimiento     DateTime?           @map("fecha_nacimiento")
+  objetivo            String?
+  nivelEntrenamiento  NivelEntrenamiento  @default(PRINCIPIANTE) @map("nivel_entrenamiento")
+  modoEntrenamiento   ModoEntrenamiento   @default(AUTOGESTIONADO) @map("modo_entrenamiento")
+  estado              EstadoAlumno        @default(ACTIVO)
+
+  usuario             Usuario             @relation(fields: [usuarioId], references: [id])
+  entrenadores        AlumnoEntrenador[]
+  rutinas             Rutina[]
+  preferencias        PreferenciaEntrenamiento?
+
+  @@map("alumnos")
+}
+
+model Entrenador {
+  usuarioId              String                       @id @map("usuario_id")
+  especialidad           String?
+  descripcion            String?
+  certificadoUrl         String?                      @map("certificado_url")
+  estadoValidacion       EstadoValidacionEntrenador   @default(PENDIENTE) @map("estado_validacion")
+  estadoOperativo        EstadoOperativoEntrenador    @default(INACTIVO) @map("estado_operativo")
+  fechaSolicitud         DateTime                     @default(now()) @map("fecha_solicitud")
+  fechaAprobacion        DateTime?                    @map("fecha_aprobacion")
+  aprobadoPorUsuarioId   String?                      @map("aprobado_por_usuario_id")
+
+  usuario                Usuario                      @relation(fields: [usuarioId], references: [id])
+  aprobadoPor            Usuario?                     @relation("EntrenadorAprobador", fields: [aprobadoPorUsuarioId], references: [id])
+  alumnos                AlumnoEntrenador[]
+  rutinas                Rutina[]
+
+  @@map("entrenadores")
+}
+
+model Administrador {
+  usuarioId     String @id @map("usuario_id")
+  nivelPermiso  Int    @default(1) @map("nivel_permiso")
+
+  usuario       Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@map("administradores")
+}
+
+model Plan {
+  id                 String      @id @default(uuid())
+  nombre             String
+  tipoPlan           TipoPlan    @map("tipo_plan")
+  precio             Decimal     @db.Decimal(12, 2)
+  duracionDias       Int         @map("duracion_dias")
+  cantidadMaxAlumnos Int?        @map("cantidad_max_alumnos")
+  descripcion        String?
+  activo             Boolean     @default(true)
+
+  membresias         Membresia[]
+
+  @@map("planes")
+}
+
+model Membresia {
+  id                   String           @id @default(uuid())
+  usuarioId            String           @map("usuario_id")
+  planId               String           @map("plan_id")
+  tipoMembresia        TipoMembresia    @map("tipo_membresia")
+  fechaInicio          DateTime         @map("fecha_inicio")
+  fechaVencimiento     DateTime         @map("fecha_vencimiento")
+  estado               EstadoMembresia  @default(PENDIENTE_PAGO)
+  renovacionAutomatica Boolean          @default(false) @map("renovacion_automatica")
+
+  usuario              Usuario          @relation(fields: [usuarioId], references: [id])
+  plan                 Plan             @relation(fields: [planId], references: [id])
+  pagos                Pago[]
+  checkins             Checkin[]
+
+  @@index([usuarioId, estado])
+  @@map("membresias")
+}
+
+model Pago {
+  id                 String       @id @default(uuid())
+  usuarioId          String       @map("usuario_id")
+  membresiaId        String?      @map("membresia_id")
+  concepto           ConceptoPago
+  monto              Decimal      @db.Decimal(12, 2)
+  medioPago          MedioPago    @map("medio_pago")
+  estado             EstadoPago   @default(PENDIENTE)
+  referenciaExterna  String?      @map("referencia_externa")
+  fechaPago          DateTime?    @map("fecha_pago")
+
+  usuario            Usuario      @relation(fields: [usuarioId], references: [id])
+  membresia          Membresia?   @relation(fields: [membresiaId], references: [id])
+
+  @@index([usuarioId, estado])
+  @@map("pagos")
+}
+
+model AlumnoEntrenador {
+  alumnoId      String                  @map("alumno_id")
+  entrenadorId  String                  @map("entrenador_id")
+  estado        EstadoAlumnoEntrenador  @default(ACTIVA)
+  fechaInicio   DateTime                @default(now()) @map("fecha_inicio")
+  fechaFin      DateTime?               @map("fecha_fin")
+
+  alumno        Alumno                  @relation(fields: [alumnoId], references: [usuarioId])
+  entrenador    Entrenador              @relation(fields: [entrenadorId], references: [usuarioId])
+
+  @@id([alumnoId, entrenadorId, fechaInicio])
+  @@index([alumnoId, estado])
+  @@index([entrenadorId, estado])
+  @@map("alumno_entrenador")
+}
+
+model Checkin {
+  id             String             @id @default(uuid())
+  usuarioId      String             @map("usuario_id")
+  membresiaId    String?            @map("membresia_id")
+  tipoAcceso     TipoAcceso         @map("tipo_acceso")
+  resultado      ResultadoCheckin
+  motivoRechazo  String?            @map("motivo_rechazo")
+  fechaHora      DateTime           @default(now()) @map("fecha_hora")
+
+  usuario        Usuario            @relation(fields: [usuarioId], references: [id])
+  membresia      Membresia?         @relation(fields: [membresiaId], references: [id])
+
+  @@index([usuarioId, fechaHora])
+  @@map("checkins")
+}
+
+model Ejercicio {
+  id             String                @id @default(uuid())
+  nombre         String
+  grupoMuscular  String                @map("grupo_muscular")
+  descripcion    String?
+  dificultad     DificultadEjercicio
+  videoUrl       String?               @map("video_url")
+  imagenUrl      String?               @map("imagen_url")
+  activo         Boolean               @default(true)
+
+  detalles       RutinaDetalle[]
+
+  @@map("ejercicios")
+}
+
+model Rutina {
+  id             String          @id @default(uuid())
+  alumnoId       String          @map("alumno_id")
+  entrenadorId   String?         @map("entrenador_id")
+  origen         OrigenRutina
+  nombre         String
+  objetivo       String?
+  fechaInicio    DateTime?       @map("fecha_inicio")
+  fechaFin       DateTime?       @map("fecha_fin")
+  estado         EstadoRutina    @default(BORRADOR)
+  observaciones  String?
+
+  alumno         Alumno          @relation(fields: [alumnoId], references: [usuarioId])
+  entrenador     Entrenador?     @relation(fields: [entrenadorId], references: [usuarioId])
+  detalles       RutinaDetalle[]
+
+  @@index([alumnoId, estado])
+  @@map("rutinas")
+}
+
+model RutinaDetalle {
+  id             String     @id @default(uuid())
+  rutinaId       String     @map("rutina_id")
+  ejercicioId    String     @map("ejercicio_id")
+  dia            Int
+  orden          Int
+  series         Int
+  repeticiones   String
+  pesoSugerido   String?    @map("peso_sugerido")
+  descanso       String?
+  observaciones  String?
+
+  rutina         Rutina     @relation(fields: [rutinaId], references: [id], onDelete: Cascade)
+  ejercicio      Ejercicio  @relation(fields: [ejercicioId], references: [id])
+
+  @@unique([rutinaId, dia, orden])
+  @@map("rutina_detalle")
+}
+
+model PreferenciaEntrenamiento {
+  alumnoId                String             @id @map("alumno_id")
+  objetivo                String?
+  nivel                   NivelEntrenamiento @default(PRINCIPIANTE)
+  diasPorSemana           Int                @map("dias_por_semana")
+  duracionSesionMinutos   Int                @map("duracion_sesion_minutos")
+  lesiones                String[]           @default([])
+  limitaciones            String[]           @default([])
+  musculosPrioritarios    String[]           @default([]) @map("musculos_prioritarios")
+  ejerciciosEvitar        String[]           @default([]) @map("ejercicios_evitar")
+  equipamientoDisponible  String[]           @default([]) @map("equipamiento_disponible")
+
+  alumno                  Alumno             @relation(fields: [alumnoId], references: [usuarioId])
+
+  @@map("preferencias_entrenamiento")
+}
