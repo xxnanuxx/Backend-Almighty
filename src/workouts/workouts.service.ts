@@ -77,7 +77,7 @@ export class WorkoutsService {
     if (student.modoEntrenamiento === ModoEntrenamiento.CON_ENTRENADOR && origen === OrigenRutina.ENTRENADOR && editing) {
       throw new ForbiddenException('Student with trainer mode cannot edit trainer-created routines');
     }
-    if (![OrigenRutina.ALUMNO_MANUAL, OrigenRutina.IA].includes(origen)) {
+    if (origen !== OrigenRutina.ALUMNO_MANUAL && origen !== OrigenRutina.IA) {
       throw new ForbiddenException('Self-managed students can only create manual or AI routines');
     }
   }
