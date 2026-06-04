@@ -6,7 +6,7 @@ import { AuthUser } from '../common/interfaces/auth-user.interface';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
-import { RegisterDto } from './dto/register.dto';
+import { RegisterStudentDto, RegisterTrainerDto } from './dto/register.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -14,9 +14,15 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  @Post('register/student')
+  registerStudent(@Body() dto: RegisterStudentDto) {
+    return this.authService.registerStudent(dto);
+  }
+
+  @Public()
+  @Post('register/trainer')
+  registerTrainer(@Body() dto: RegisterTrainerDto) {
+    return this.authService.registerTrainer(dto);
   }
 
   @Public()

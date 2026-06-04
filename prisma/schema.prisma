@@ -123,6 +123,18 @@ enum DificultadEjercicio {
   ALTA
 }
 
+enum HerramientaEjercicio {
+  BARRA
+  MANCUERNAS
+  CORPORAL
+  ELASTICOS
+  MAQUINA
+  POLEA
+  KETTLEBELL
+  BANCO
+  OTRO
+}
+
 model Usuario {
   id                    String        @id @default(uuid())
   nombre                String
@@ -282,12 +294,14 @@ model Ejercicio {
   grupoMuscular  String                @map("grupo_muscular")
   descripcion    String?
   dificultad     DificultadEjercicio
+  herramienta    HerramientaEjercicio
   videoUrl       String?               @map("video_url")
   imagenUrl      String?               @map("imagen_url")
   activo         Boolean               @default(true)
 
   detalles       RutinaDetalle[]
 
+  @@unique([nombre, herramienta])
   @@map("ejercicios")
 }
 
